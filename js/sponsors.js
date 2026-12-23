@@ -63,88 +63,23 @@ function showPreviewOffers(video,quit,item){
  const list=box.querySelector('#list'),state=box.querySelector('#state'),check=box.querySelector('#again'),abort=new AbortController();
  const game=video.dataset.game;
 
- const ogadsEndpoint='https://trkoffer.org/api/v2';
- const ogadsKey='50767|gAuvkCeYq1U7lhfvpzp6lxnu5jQBa8xkLndmZZhmb708dafc';
- const session=crypto.randomUUID().replaceAll('-','');
+ const feed=new URL('https://dtvpp42hfuyb2.cloudfront.net/public/offers/feed.php?user_id=846592&api_key=17c28290e7adcd4863b7d5c7a81fb79a&s1=&s2=');
  const clicked=new Set(),doneSet=new Set();
  const normalizeOffer=row=>({
   offer_id:String(row?.offerid??row?.offer_id??row?.id??''),
-  url:String(row?.link??row?.url??''),
-  anchor:String(row?.name_short??row?.name??row?.anchor??row?.title??''),
-  conversion:String(row?.adcopy??row?.conversion??row?.description??row?.instructions??''),
-  picture:String(row?.picture??row?.image??row?.icon??'')
+  url:String(row?.url||row?.link||''),
+  anchor:String(row?.anchor||row?.title||row?.name||row?.name_short||''),
+  conversion:String(row?.conversion||row?.description||row?.instructions||row?.adcopy||''),
+  picture:String(row?.network_icon||row?.icon||row?.picture||row?.image||'')
  });
- const extractOffers=payload=>{
-  if(Array.isArray(payload))return payload;
-  if(payload&&Array.isArray(payload.offers))return payload.offers;
-  if(payload&&payload.offers&&typeof payload.offers==='object')return Object.values(payload.offers);
-  if(payload&&Array.isArray(payload.data))return payload.data;
-  if(payload?.error)throw new Error(String(payload.error));
-  if(payload?.message)throw new Error(String(payload.message));
-  throw Error('Unavailable');
- };
- async function getVisitorIp(signal){
-  for(const endpoint of ['https://api.ipify.org?format=json','https://api64.ipify.org?format=json']){
-   try{
-    const res=await fetch(endpoint,{signal,referrerPolicy:'no-referrer'});
-    if(!res.ok)continue;
-    const data=await res.json();
-    if(data?.ip)return String(data.ip);
-   }catch(err){if(err?.name==='AbortError')throw err;}
-  }
-  return '';
- }
  async function fetchOffers(signal){
-  const lang=(navigator.languages&&navigator.languages.join(','))||navigator.language||'';
-  const isLocal=/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
-  const baseParams={
-   user_agent:navigator.userAgent,
-   lang,
-   max:'10',
-   aff_sub4:session,
-   aff_sub5:game||''
-  };
-  if(!isLocal)baseParams.site=location.href;
-  let ip='';
-  if(isLocal){ip=await getVisitorIp(signal);if(ip)baseParams.ip=ip;}
-  let proxyMissing=true;
-  for(const proxy of ['/api/offers','/.netlify/functions/offers','/api/offers.php']){
-   try{
-    const url=new URL(proxy,location.origin);
-    url.search=new URLSearchParams(baseParams);
-    const res=await fetch(url.href,{signal,headers:{Accept:'application/json'}});
-    const ct=res.headers.get('content-type')||'';
-    if(res.status===404||!ct.includes('application/json'))continue;
-    proxyMissing=false;
-    const payload=await res.json();
-    if(!res.ok)throw new Error(payload?.error||payload?.message||`HTTP ${res.status}`);
-    return extractOffers(payload);
-   }catch(err){
-    if(err?.name==='AbortError')throw err;
-    if(!proxyMissing)throw err;
-   }
-  }
-  if(!ip)ip=await getVisitorIp(signal);
-  const directParams=new URLSearchParams({...baseParams,...(ip?{ip}:{})});
-  const url=new URL(ogadsEndpoint);
-  url.search=directParams;
-  try{
-   const res=await fetch(url.href,{
-    signal,
-    referrerPolicy:'no-referrer',
-    headers:{
-     Authorization:'Bearer '+ogadsKey,
-     Accept:'application/json'
-    }
-   });
-   const payload=await res.json().catch(()=>null);
-   if(!res.ok)throw new Error(payload?.error||payload?.message||`HTTP ${res.status}`);
-   return extractOffers(payload);
-  }catch(err){
-   if(err?.name==='AbortError')throw err;
-   if(err instanceof TypeError)throw new Error('Blocked by CORS/Network — deploy with proxy (/api/offers)');
-   throw err;
-  }
+  const res=await fetch(feed.href,{signal,referrerPolicy:'no-referrer',credentials:'omit',cache:'no-store'});
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  const payload=await res.json();
+  const rows=payload?.offers??payload?.data??payload;
+  if(Array.isArray(rows))return rows;
+  if(rows&&typeof rows==='object'&&Object.keys(rows).every(k=>/^\d+$/.test(k)))return Object.values(rows);
+  throw new Error('Invalid offer feed response');
  }
  let items=[];
  let timer,busy=false,loaded=false,previous='',finished=false;
@@ -165,11 +100,11 @@ function showPreviewOffers(video,quit,item){
 
  function render(items,done){
   const seen=new Set(),links=new Set(),options=[];
-  const tokenSecret=ogadsKey.includes('|')?ogadsKey.split('|')[1]:ogadsKey;
+  const tokenSecret=feed.searchParams.get('api_key');
   for(const raw of items){
    const item=normalizeOffer(raw);
    let link;try{link=new URL(item.url)}catch{continue}
-   if(link.protocol!=='https:'||link.username||link.password||!item.anchor||link.href.includes(ogadsKey)||(tokenSecret&&link.href.includes(tokenSecret)))continue;
+   if(link.protocol!=='https:'||link.username||link.password||!item.anchor||(tokenSecret&&link.href.includes(tokenSecret)))continue;
    link.hash='';
    const offerId=item.offer_id||link.searchParams.get('offerid')||link.searchParams.get('offer_id')||'';
    const key=offerId||link.href;
@@ -212,7 +147,7 @@ function showPreviewOffers(video,quit,item){
     loaded=true;previous=marker;
    }
    state.textContent='';
-  }catch(err){if(err?.name==='AbortError')return;console.error('[OGAds offers]',err);if(!loaded)list.textContent='';state.textContent='Offers unavailable: '+(err?.message||'Please retry.')}
+  }catch(err){if(err?.name==='AbortError')return;if(!loaded)list.textContent='';state.textContent='Offers unavailable: '+(err?.message||'Please retry.')}
   finally{busy=false;check.disabled=finished;check.textContent=loaded?'Check progress':'Retry'}
  }
  check.onclick=refresh;document.addEventListener('visibilitychange',refresh,{signal:abort.signal});
