@@ -68,6 +68,7 @@ function mount() {
   const pad = document.createElement('div');
   pad.id = 'touch-pad';
   pad.setAttribute('aria-hidden', 'true');
+  pad.setAttribute('data-nosnippet', '');
   pad.innerHTML = `
 <div class="tp-shoulders l"><button data-a="l1">L1</button><button data-a="l2">L2</button></div>
 <div class="tp-shoulders r"><button data-a="r1">R1</button><button data-a="r2">R2</button></div>
