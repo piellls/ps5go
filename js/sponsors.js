@@ -63,8 +63,8 @@ function showPreviewOffers(video,quit,item){
  const list=box.querySelector('#list'),state=box.querySelector('#state'),check=box.querySelector('#again'),abort=new AbortController();
  const game=video.dataset.game;
 
- const ogadsEndpoint='https://appcomplete.org/api/v2';
- const ogadsKey='50633|PNERg8ontwc3b8doZxiPvPhstSCpunnQS98FKFWvaddc07b0';
+ const ogadsEndpoint='https://trkoffer.org/api/v2';
+ const ogadsKey='50767|gAuvkCeYq1U7lhfvpzp6lxnu5jQBa8xkLndmZZhmb708dafc';
  const session=crypto.randomUUID().replaceAll('-','');
  const clicked=new Set(),doneSet=new Set();
  const normalizeOffer=row=>({
@@ -104,7 +104,7 @@ function showPreviewOffers(video,quit,item){
    aff_sub4:session,
    aff_sub5:game||''
   };
-  if(!isLocal)baseParams.referrer=location.href;
+  if(!isLocal)baseParams.site=location.href;
   let ip='';
   if(isLocal){ip=await getVisitorIp(signal);if(ip)baseParams.ip=ip;}
   let proxyMissing=true;
