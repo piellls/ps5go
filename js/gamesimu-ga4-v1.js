@@ -1,5 +1,5 @@
 (function installAnalytics() {
-  const ID = "G-7DR33FK6TX";
+  const ID = "G-5J2HY8BD5N";
   const CONSENT_KEY = "gamesimu.analytics-consent.v1";
   const consentRequired = false;
   const excluded = (path) => /^\/validation(?:\/|$)/i.test(path);
